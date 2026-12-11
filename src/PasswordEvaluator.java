@@ -1,3 +1,5 @@
+import java.util.List;
+
 /** Backend logic: scores a password. Has no UI code. */
 public final class PasswordEvaluator {
     public static final int MIN_LENGTH = 8;
@@ -6,10 +8,11 @@ public final class PasswordEvaluator {
 
     public enum Strength {
         EMPTY("Enter a password"),
-        WEAK("Weak"),
-        MEDIUM("Medium"),
-        STRONG("Strong"),
-        VERY_STRONG("Very Strong");
+        GONK("Gonk"),
+        AVERAGE("Avg"),
+        GOOD("Good"),
+        BETTER("Better"),
+        PREEM("Preem");
 
         private final String label;
 
@@ -22,14 +25,18 @@ public final class PasswordEvaluator {
         }
     }
 
-    public record Result(boolean hasMinLength, boolean hasUppercase, boolean hasNumber,
-                         boolean hasSpecial, int score, Strength strength) {
+    public record Result(boolean hasMinLength, boolean hasLongLength, boolean hasUppercase,
+                         boolean hasNumber, boolean hasSpecial, int score, Strength strength,
+                         List<String> warnings) {
     }
 
     private PasswordEvaluator() {
     }
 
-    /** One point each for the four rules, plus one for 12 or more characters. */
+    /**
+     * One point for each of the five checkboxes on screen.
+     * A password that is easy to guess can score no more than 1.
+     */
     public static Result evaluate(char[] password) {
         boolean uppercase = false;
         boolean number = false;
@@ -43,27 +50,39 @@ public final class PasswordEvaluator {
                 special = true;
             }
         }
-        boolean minLength = password.length >= MIN_LENGTH;
-        int score = point(minLength) + point(uppercase) + point(number) + point(special)
-                + point(password.length >= LONG_LENGTH);
-        return new Result(minLength, uppercase, number, special, score,
-                rate(password.length, score));
+        int length = length(password);
+        boolean minLength = length >= MIN_LENGTH;
+        boolean longLength = length >= LONG_LENGTH;
+        int score = point(minLength) + point(longLength) + point(uppercase) + point(number)
+                + point(special);
+        List<String> warnings = PasswordPatterns.findProblems(password);
+        if (!warnings.isEmpty()) {
+            score = Math.min(score, 1);
+        }
+        return new Result(minLength, longLength, uppercase, number, special, score,
+                rate(length, score), warnings);
+    }
+
+    /** Characters as a person counts them: an emoji is one, not two. */
+    static int length(char[] password) {
+        return Character.codePointCount(password, 0, password.length);
     }
 
     private static int point(boolean met) {
         return met ? 1 : 0;
     }
 
+    /** Each point moves the rating up one step. */
     private static Strength rate(int length, int score) {
         if (length == 0) {
             return Strength.EMPTY;
         }
-        if (length < MIN_LENGTH || score <= 2) {
-            return Strength.WEAK;
-        }
-        if (score == 3) {
-            return Strength.MEDIUM;
-        }
-        return score == 4 ? Strength.STRONG : Strength.VERY_STRONG;
+        return switch (score) {
+            case 0, 1 -> Strength.GONK;
+            case 2 -> Strength.AVERAGE;
+            case 3 -> Strength.GOOD;
+            case 4 -> Strength.BETTER;
+            default -> Strength.PREEM;
+        };
     }
 }

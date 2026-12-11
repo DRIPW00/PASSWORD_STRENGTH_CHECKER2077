@@ -3,15 +3,19 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.util.Random;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.Timer;
 
 /** Cyberpunk colors and custom-painted Swing components. */
 final class Ui {
@@ -24,6 +28,7 @@ final class Ui {
     static final Color CYAN = new Color(0, 240, 255);
     static final Color RED = new Color(255, 0, 60);
     static final Color ORANGE = new Color(255, 138, 0);
+    static final Color GREEN = new Color(57, 255, 20);
 
     private Ui() {
     }
@@ -39,6 +44,16 @@ final class Ui {
         return label;
     }
 
+    /** The padlock as an image, for the window and taskbar. */
+    static BufferedImage appIcon(int size) {
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = image.createGraphics();
+        g2.scale(size / (double) LockIcon.SIZE, size / (double) LockIcon.SIZE);
+        new LockIcon().paintIcon(null, g2, 0, 0);
+        g2.dispose();
+        return image;
+    }
+
     private static Graphics2D smooth(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -51,6 +66,63 @@ final class Ui {
                 new int[] {x, x + width - cut, x + width, x + width, x + cut, x},
                 new int[] {y, y, y + cut, y + height, y + height, y + height - cut},
                 6);
+    }
+
+    /** A label that can glitch for a moment: split colors and shifted slices. */
+    static final class GlitchLabel extends JLabel {
+        private static final long serialVersionUID = 1L;
+        private static final int FRAMES = 18;
+        private final transient Random random = new Random();
+        private final Timer timer;
+        private int framesLeft;
+
+        GlitchLabel(String text, int style, int size, Color color) {
+            super(text);
+            setFont(Ui.font(style, size));
+            setForeground(color);
+            timer = new Timer(45, e -> {
+                framesLeft--;
+                if (framesLeft <= 0) {
+                    ((Timer) e.getSource()).stop();
+                }
+                repaint();
+            });
+        }
+
+        void glitch() {
+            framesLeft = FRAMES;
+            timer.restart();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            if (framesLeft <= 0) {
+                super.paintComponent(g);
+                return;
+            }
+            Graphics2D g2 = smooth(g);
+            g2.setFont(getFont());
+            FontMetrics metrics = g2.getFontMetrics();
+            int baseline = (getHeight() - metrics.getHeight()) / 2 + metrics.getAscent();
+            int shift = 2 + random.nextInt(5);
+
+            // color ghosts to each side, then the real text slightly jittered
+            g2.setColor(CYAN);
+            g2.drawString(getText(), -shift, baseline);
+            g2.setColor(RED);
+            g2.drawString(getText(), shift, baseline);
+            g2.setColor(getForeground());
+            g2.drawString(getText(), random.nextInt(3) - 1, baseline);
+
+            // tear one horizontal slice out of place
+            int sliceY = random.nextInt(Math.max(1, getHeight() - 6));
+            g2.clipRect(0, sliceY, getWidth(), 6);
+            g2.setColor(BACKGROUND);
+            g2.fillRect(0, sliceY, getWidth(), 6);
+            g2.setColor(CYAN);
+            g2.drawString(getText(), random.nextInt(21) - 10, baseline);
+            g2.dispose();
+        }
     }
 
     /** A panel with cut corners and a thin neon outline. */
