@@ -43,10 +43,5 @@ Common passwords (`Password123!`), repeated characters (`Aaaaaaaaaa1!`) and easy
 
 ## Windows .exe
 
-Build it with:
-
-    javac -d bin src/*.java
-    jar --create --file dist/input/app.jar --main-class PasswordCheckerApp -C bin .
-    jpackage --type app-image --name PasswordStrengthChecker --input dist/input --main-jar app.jar --icon assets/icon.ico --dest dist
-
-Then run `dist/PasswordStrengthChecker/PasswordStrengthChecker.exe`. Keep the whole folder together.
+Double-click `build-exe.bat` (needs a JDK, 17 or newer). It creates
+`dist/PasswordStrengthChecker/PasswordStrengthChecker.exe`. Keep that whole folder together.
